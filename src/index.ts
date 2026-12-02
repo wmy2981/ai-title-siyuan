@@ -14,6 +14,7 @@ import {
     defaultTitleLanguage,
     hasProviderConfig,
     mergeSettings,
+    parseDisabledIds,
     PROTOCOL_SIYUAN_PROVIDER,
     STORAGE_NAME,
     type PluginSettings,
@@ -428,6 +429,7 @@ export default class AiTitlePlugin extends Plugin {
         // 记下这次真正生效的参数：配置项多了以后，「我明明改了」和「实际发出去的是什么」
         // 是两件事
         debugJson("Settings in effect", this.redactedSettings(this.settings));
+        debugJson("Disabled IDs in effect", parseDisabledIds(extension.disabledIds));
 
         this.generating = true;
         try {
@@ -470,7 +472,14 @@ export default class AiTitlePlugin extends Plugin {
             debug(`${batchErrors.length} batch(es) failed`, batchErrors);
         }
 
-        if (generated.length === 0) {
+        const hasDisabled = results.some((result) => result.reason === "disabled");
+        const hasRetryableNonDisabled = results.some(
+            (result) => result.title === undefined && result.reason !== "disabled" && result.reason !== "skippedEmpty",
+        );
+
+        // 没有任何标题生成时通常直接 toast 汇总；
+        // 但多篇部分被禁用且存在可重试的非禁用失败项时，仍弹确认窗口以便展示禁用与失败原因并支持单条重试（#52）
+        if (generated.length === 0 && !(ids.length > 1 && hasDisabled && hasRetryableNonDisabled)) {
             this.reportFailures(results, notes);
             return;
         }
@@ -485,12 +494,12 @@ export default class AiTitlePlugin extends Plugin {
 
         // 「总是」是字面意思：单篇还是多篇都直接写回，不再拦一道确认。
         // 「仅单篇笔记」则只在确实是一篇时静默，多篇仍然先给确认窗口。
-        // 批次出错时同样会弹窗（见下面的 batchErrors 条件）——
-        // 那种情况下有一部分笔记没有拿到标题，值得让人先看一眼再决定。
+        // 批次出错或包含被禁用笔记时同样会弹窗（#52）——
+        // 此时部分笔记未生成或被禁用拦截，必须先展示结果再由用户确认。
         const mayApplySilently = this.settings.behavior.autoApply === "always" ||
             (this.settings.behavior.autoApply === "single" && ids.length === 1);
 
-        if (mayApplySilently && batchErrors.length === 0) {
+        if (mayApplySilently && batchErrors.length === 0 && !hasDisabled) {
             debug("Auto-apply allows it: writing titles back without the review dialog");
             await applyGeneratedSilently(this.t, results, notes);
             this.reportFailures(results, notes);
@@ -503,9 +512,7 @@ export default class AiTitlePlugin extends Plugin {
             results,
             batchErrors,
             notes,
-            api: this.settings.api,
-            behavior: this.settings.behavior,
-            extension: this.settings.extension,
+            getSettings: () => this.settings,
         });
     }
 
@@ -559,6 +566,7 @@ export default class AiTitlePlugin extends Plugin {
         const missing = failed.filter((result) =>
             result.reason === "notReturned" || result.reason === "parseFailed");
         const skipped = failed.filter((result) => result.reason === "skippedEmpty");
+        const disabled = failed.filter((result) => result.reason === "disabled");
         const errored = failed.filter((result) =>
             result.reason === "emptyContent" || result.reason === "fetchFailed");
 
@@ -575,6 +583,31 @@ export default class AiTitlePlugin extends Plugin {
                 count: skipped.length,
                 list: skipped.map((result) => label(result.id)).join("、"),
             }), 3000);
+        }
+        if (disabled.length > 0) {
+            if (results.length === 1) {
+                const lookupFailed = disabled[0].message !== undefined;
+                showMessage(
+                    lookupFailed ? this.t("summaryDisabledLookupFailed") : this.t("summaryDisabledSingle"),
+                    lookupFailed ? 8000 : 4000,
+                    lookupFailed ? "error" : "info",
+                );
+            } else {
+                const matched = disabled.filter((result) => result.message === undefined);
+                const lookupFailed = disabled.filter((result) => result.message !== undefined);
+                if (matched.length > 0) {
+                    showMessage(this.t("summaryDisabled", {
+                        count: matched.length,
+                        list: matched.map((result) => label(result.id)).join("、"),
+                    }), 5000);
+                }
+                if (lookupFailed.length > 0) {
+                    showMessage(this.t("summaryDisabledLookupFailedMulti", {
+                        count: lookupFailed.length,
+                        list: lookupFailed.map((result) => label(result.id)).join("、"),
+                    }), 8000, "error");
+                }
+            }
         }
         for (const result of errored) {
             const message = result.reason === "emptyContent"

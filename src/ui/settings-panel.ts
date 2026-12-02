@@ -1377,6 +1377,28 @@ function buildExtensionGroup(setting: Setting, t: T, settings: PluginSettings): 
         }
     });
 
+    let disabledIds: HTMLTextAreaElement | undefined;
+    addField(setting, {
+        title: t("disabledIds"),
+        description: t("disabledIdsDesc"),
+        direction: "row",
+        build: () => {
+            const node = textarea(3);
+            node.spellcheck = false;
+            node.placeholder = t("disabledIdsPlaceholder");
+            node.addEventListener("input", () => {
+                extension.disabledIds = node.value;
+            });
+            disabledIds = node;
+            return node;
+        },
+    });
+    syncs.push(() => {
+        if (disabledIds) {
+            disabledIds.value = extension.disabledIds;
+        }
+    });
+
     return () => syncs.forEach((sync) => sync());
 }
 
