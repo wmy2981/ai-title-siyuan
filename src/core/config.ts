@@ -282,7 +282,7 @@ export interface UiSettings {
 }
 
 /**
- * 拓展：在接口、行为、界面之外另加的附加能力（#47、#36）。
+ * 拓展：在接口、行为、界面之外另加的附加能力（#47、#36、#52）。
  *
  * 这一组放可选的增强能力，默认关闭、按需开启，不必硬塞进核心行为配置里。
  */
@@ -300,6 +300,13 @@ export interface ExtensionSettings {
      * 只在「链接、图片与自定义块」未设为「丢弃」时生效，且只读取已有结果、不主动触发识别。
      */
     includeImageOcr: boolean;
+    /**
+     * 禁用标题生成的笔记本 ID 或文档 ID 列表，按换行分割（#52）。
+     *
+     * 存原始文本而非数组：方便在设置页按行编辑并保留输入顺序，
+     * 实际匹配前由 parseDisabledIds 统一去除首尾空白、忽略空行并去重。
+     */
+    disabledIds: string;
 }
 
 export interface PluginSettings {
@@ -412,6 +419,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
     extension: {
         autoTitleOnPaste: false,
         includeImageOcr: false,
+        disabledIds: "",
     },
     ui: {
         showTopBar: true,
@@ -485,10 +493,14 @@ export function mergeSettings(stored: unknown): PluginSettings {
     // 旧值一律删掉：留着一个不再被读取的字段，只会让人以为它还生效。
     delete (behavior as Record<string, unknown>).systemPrompt;
     delete (behavior as Record<string, unknown>).userPrompt;
+    const extension = {...DEFAULT_SETTINGS.extension, ...(raw.extension ?? {})};
+    if (typeof extension.disabledIds !== "string") {
+        extension.disabledIds = DEFAULT_SETTINGS.extension.disabledIds;
+    }
     return {
         api,
         behavior,
-        extension: {...DEFAULT_SETTINGS.extension, ...(raw.extension ?? {})},
+        extension,
         ui: {...DEFAULT_SETTINGS.ui, ...(raw.ui ?? {})},
     };
 }
@@ -515,6 +527,27 @@ export function selectedModel(api: ApiSettings): string {
         return api.model;
     }
     return isFollowDefaultProvider(api.siyuanProvider) ? "" : api.siyuanModel;
+}
+
+/**
+ * 解析「禁用范围」文本框里的笔记本 ID 与文档 ID 列表（#52）。
+ *
+ * 按换行分割（兼容 LF 与 CRLF），去除首尾空白、忽略空行并按首次出现顺序去重。
+ */
+export function parseDisabledIds(raw: string): string[] {
+    if (typeof raw !== "string" || raw.trim() === "") {
+        return [];
+    }
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const line of raw.split(/\r?\n/)) {
+        const id = line.trim();
+        if (id !== "" && !seen.has(id)) {
+            seen.add(id);
+            ids.push(id);
+        }
+    }
+    return ids;
 }
 
 /** 必填项是否齐全，用于在发请求前给出一致的提示。 */

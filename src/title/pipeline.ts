@@ -7,8 +7,9 @@
 import {chat, EMPTY_CONTENT, type ReasoningTrace} from "../api/client";
 import {extractTitles} from "../api/json";
 import {fetchNoteContent, type NoteContent} from "../doc/content";
+import {checkDocDisabled} from "../doc/disabled";
 import type {ApiSettings, BehaviorSettings, ExtensionSettings} from "../core/config";
-import {DEFAULT_SETTINGS, REASONING_EFFORT_OFF} from "../core/config";
+import {DEFAULT_SETTINGS, parseDisabledIds, REASONING_EFFORT_OFF} from "../core/config";
 import {debug, debugError} from "../core/debug";
 import {renderPrompt} from "./prompt";
 
@@ -21,6 +22,8 @@ export type NoteFailureReason =
     | "emptyContent"
     /** 正文为空，跳过未请求。 */
     | "skippedEmpty"
+    /** 命中禁用范围（或禁用校验失败保守拦截），跳过未请求。 */
+    | "disabled"
     /** 抓取正文失败，message 里带原因。 */
     | "fetchFailed";
 
@@ -141,9 +144,32 @@ export async function generateTitles(options: GenerateOptions): Promise<Generate
     // 没要求关闭思考时模型推理是预期行为，不必统计，也就不会提示
     const watchReasoning = api.reasoningEffort === REASONING_EFFORT_OFF;
 
-    const contents = await loadContents(ids, behavior, extension);
-
     const results: NoteResult[] = [];
+    const disabledSet = new Set(parseDisabledIds(extension.disabledIds));
+    const allowedIds: string[] = [];
+    let disabledCount = 0;
+
+    // 零发送保障（#52）：禁用校验必须在导出正文、读取图片 OCR / 目录及发起任何模型请求之前完成
+    if (disabledSet.size > 0) {
+        for (const id of ids) {
+            const check = await checkDocDisabled(id, disabledSet);
+            if (check.disabled) {
+                disabledCount++;
+                results.push({
+                    id,
+                    reason: "disabled",
+                    message: check.matchType === "lookupFailed" ? check.message : undefined,
+                });
+            } else {
+                allowedIds.push(id);
+            }
+        }
+    } else {
+        allowedIds.push(...ids);
+    }
+
+    const contents = await loadContents(allowedIds, behavior, extension);
+
     const pending: NoteContent[] = [];
     for (const content of contents) {
         if (content.message !== undefined) {
@@ -160,7 +186,8 @@ export async function generateTitles(options: GenerateOptions): Promise<Generate
     let done = 0;
     debug(
         `Generating titles for ${ids.length} note(s): ${pending.length} with content, ` +
-        `${ids.length - pending.length} skipped, ${batches.length} batch(es), concurrency ${Math.min(behavior.concurrency, batches.length)}`,
+        `${disabledCount} disabled, ${ids.length - pending.length - disabledCount} skipped, ` +
+        `${batches.length} batch(es), concurrency ${Math.min(behavior.concurrency, batches.length)}`,
     );
     onProgress?.(done, batches.length);
 
