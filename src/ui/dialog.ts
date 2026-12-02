@@ -6,7 +6,7 @@
  */
 import {Dialog, showMessage} from "siyuan";
 import {applyTitles} from "../doc/apply";
-import type {ApiSettings, BehaviorSettings, ExtensionSettings} from "../core/config";
+import type {PluginSettings} from "../core/config";
 import {debug} from "../core/debug";
 import type {T} from "../core/i18n";
 import {regenerateTitle, type NoteResult} from "../title/pipeline";
@@ -35,9 +35,8 @@ export interface GenerateDialogOptions {
     batchErrors: string[];
     /** 笔记 id → 当前标题，用于展示「原标题 → AI 标题」。 */
     notes: Map<string, NoteInfo>;
-    api: ApiSettings;
-    behavior: BehaviorSettings;
-    extension: ExtensionSettings;
+    /** 每次点击重新生成时现取最新配置，避免弹窗打开后新增的禁用规则漏生效（#52）。 */
+    getSettings: () => Pick<PluginSettings, "api" | "behavior" | "extension">;
 }
 
 function div(className?: string, text?: string): HTMLDivElement {
@@ -90,6 +89,8 @@ function reasonText(t: T, result: NoteResult): string {
             return result.message ?? t("errorNotFound");
         case "emptyContent":
             return t("errorEmptyContent");
+        case "disabled":
+            return result.message ? t("disabledLookupFailed") : t("disabledNoteReason");
         default:
             return "";
     }
@@ -149,7 +150,7 @@ export function skipFocusRestore(dialog: Dialog): void {
 }
 
 export function openGenerateDialog(options: GenerateDialogOptions): void {
-    const {t, batchErrors, api, behavior, extension} = options;
+    const {t, batchErrors, getSettings} = options;
     const notes = options.notes;
 
     const dialog = new Dialog({
@@ -189,26 +190,19 @@ export function openGenerateDialog(options: GenerateDialogOptions): void {
         }
         const info = notes.get(result.id) ?? {id: result.id, title: result.id};
         const generated = result.title !== undefined;
+        const disabled = result.reason === "disabled";
 
         const rowElement = div("ai-title__row");
         const head = div("ai-title__row-head");
         const checkbox = switchControl();
         checkbox.checked = generated;
+        checkbox.disabled = disabled;
 
         // 这里显示的就是文档当前标题，与下面输入框里的 AI 标题构成对照，无需再重复一次
         const name = div("ai-title__row-name", info.title);
         const status = div("ai-title__row-status", generated ? "" : reasonText(t, result));
 
         const actions = div("fn__flex");
-        // 图标取自思源内置图标集，与它自己 AI 面板里的「重试」是同一个
-        const regenButton = iconButton("iconRefresh", t("regenerate"));
-        // 没有文字，忙碌状态靠图标旋转 + 改写悬浮提示表达
-        const setBusy = (busy: boolean): void => {
-            regenButton.disabled = busy;
-            regenButton.classList.toggle("fn__rotate", busy);
-            regenButton.setAttribute("aria-label", t(busy ? "regenerating" : "regenerate"));
-        };
-        actions.append(regenButton);
 
         const input = document.createElement("input");
         input.className = "b3-text-field fn__block ai-title__title-input";
@@ -219,39 +213,61 @@ export function openGenerateDialog(options: GenerateDialogOptions): void {
 
         const row: Row = {id: result.id, result, checkbox, input, status, element: rowElement};
 
-        regenButton.addEventListener("click", async () => {
-            debug(`Regenerating title for ${result.id}`);
-            setBusy(true);
-            try {
-                const next = await regenerateTitle(result.id, api, behavior, extension);
-                result.title = next.title;
-                result.reason = next.reason;
-                result.message = next.message;
-                const ok = next.title !== undefined;
-                input.value = next.title ?? "";
-                input.disabled = !ok;
-                checkbox.checked = ok;
-                rowElement.classList.toggle("ai-title__row--failed", !ok);
-                status.textContent = ok ? "" : reasonText(t, next);
-                updateCounter();
-                // 模型给出同一个标题时，界面上一丝变化都没有，看着像按钮没反应。
-                // 这里报一次，让「点过了、也回来了」有回执。
-                if (next.title !== undefined) {
-                    showMessage(t("regenerated", {title: next.title}), 4000, "info", REGENERATE_ID);
+        // 被禁用的笔记不提供重新生成按钮，避免误点触发（#52）
+        if (!disabled) {
+            // 图标取自思源内置图标集，与它自己 AI 面板里的「重试」是同一个
+            const regenButton = iconButton("iconRefresh", t("regenerate"));
+            // 没有文字，忙碌状态靠图标旋转 + 改写悬浮提示表达
+            const setBusy = (busy: boolean): void => {
+                regenButton.disabled = busy;
+                regenButton.classList.toggle("fn__rotate", busy);
+                regenButton.setAttribute("aria-label", t(busy ? "regenerating" : "regenerate"));
+            };
+            actions.append(regenButton);
+
+            regenButton.addEventListener("click", async () => {
+                debug(`Regenerating title for ${result.id}`);
+                setBusy(true);
+                try {
+                    const current = getSettings();
+                    const next = await regenerateTitle(result.id, current.api, current.behavior, current.extension);
+                    result.title = next.title;
+                    result.reason = next.reason;
+                    result.message = next.message;
+                    const ok = next.title !== undefined;
+                    const nowDisabled = next.reason === "disabled";
+                    input.value = next.title ?? "";
+                    input.disabled = !ok;
+                    checkbox.checked = ok;
+                    checkbox.disabled = nowDisabled;
+                    rowElement.classList.toggle("ai-title__row--disabled", nowDisabled);
+                    rowElement.classList.toggle("ai-title__row--failed", !ok && !nowDisabled);
+                    if (nowDisabled) {
+                        regenButton.remove();
+                    }
+                    status.textContent = ok ? "" : reasonText(t, next);
+                    updateCounter();
+                    // 模型给出同一个标题时，界面上一丝变化都没有，看着像按钮没反应。
+                    // 这里报一次，让「点过了、也回来了」有回执。
+                    if (next.title !== undefined) {
+                        showMessage(t("regenerated", {title: next.title}), 4000, "info", REGENERATE_ID);
+                    }
+                } catch (error) {
+                    status.textContent = error instanceof Error ? error.message : String(error);
+                } finally {
+                    setBusy(false);
                 }
-            } catch (error) {
-                status.textContent = error instanceof Error ? error.message : String(error);
-            } finally {
-                setBusy(false);
-            }
-        });
+            });
+        }
 
         checkbox.addEventListener("change", () => {
             input.disabled = !checkbox.checked || result.title === undefined;
             updateCounter();
         });
 
-        if (!generated) {
+        if (disabled) {
+            rowElement.classList.add("ai-title__row--disabled");
+        } else if (!generated) {
             rowElement.classList.add("ai-title__row--failed");
         }
 

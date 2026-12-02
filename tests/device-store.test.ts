@@ -115,3 +115,13 @@ describe("每设备的接口来源（#27 #31 不参与数据同步）", () => {
         expect(revived.api.siyuanModel).toBe("");
     });
 });
+
+describe("withoutDeviceState 保留禁用范围用于思源同步（#52）", () => {
+    it("不剥离 extension.disabledIds", () => {
+        const synced = withoutDeviceState({
+            ...DEFAULT_SETTINGS,
+            extension: {...DEFAULT_SETTINGS.extension, disabledIds: "20260101000000-box\n20260101000001-doc"},
+        });
+        expect(synced.extension.disabledIds).toBe("20260101000000-box\n20260101000001-doc");
+    });
+});

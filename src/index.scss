@@ -56,6 +56,14 @@
         &--failed {
             background-color: var(--b3-card-error-background);
         }
+
+        &--disabled {
+            background-color: var(--b3-card-warning-background);
+
+            .ai-title__row-status {
+                color: var(--b3-card-warning-color);
+            }
+        }
     }
 
     &__row-head {

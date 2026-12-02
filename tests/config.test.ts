@@ -8,6 +8,7 @@ import {
     isFollowDefaultProvider,
     isProtocol,
     mergeSettings,
+    parseDisabledIds,
     PROTOCOL_ANTHROPIC_MESSAGES,
     PROTOCOL_CHAT_COMPLETIONS,
     PROTOCOL_SIYUAN_PROVIDER,
@@ -101,6 +102,16 @@ describe("mergeSettings（旧配置兼容）", () => {
         expect(mergeSettings({extension: {includeImageOcr: true}}).extension.includeImageOcr).toBe(true);
     });
 
+    it("禁用范围默认留空，旧配置缺字段或非文本时回退为空串（#52）", () => {
+        expect(DEFAULT_SETTINGS.extension.disabledIds).toBe("");
+        expect(mergeSettings(undefined).extension.disabledIds).toBe("");
+        expect(mergeSettings({extension: {autoTitleOnPaste: true}}).extension.disabledIds).toBe("");
+        expect(mergeSettings({extension: {disabledIds: "20260101000000-box"}}).extension.disabledIds)
+            .toBe("20260101000000-box");
+        expect(mergeSettings({extension: {disabledIds: ["20260101000000-box"]}}).extension.disabledIds).toBe("");
+        expect(mergeSettings({extension: {disabledIds: 123}}).extension.disabledIds).toBe("");
+    });
+
     it("旧版可改写的完整提示词被删掉，只留追加位（#5）", () => {
         const merged = mergeSettings({
             behavior: {systemPrompt: "被改坏的提示词", userPrompt: "同样被改坏"},
@@ -109,6 +120,18 @@ describe("mergeSettings（旧配置兼容）", () => {
         expect(behavior.systemPrompt).toBeUndefined();
         expect(behavior.userPrompt).toBeUndefined();
         expect(merged.behavior.systemExtra).toBe("");
+    });
+});
+
+describe("parseDisabledIds（#52 禁用范围解析）", () => {
+    it("按换行分割、去首尾空白、忽略空行并保序去重", () => {
+        expect(parseDisabledIds("")).toEqual([]);
+        expect(parseDisabledIds("   \n\r\n\t  ")).toEqual([]);
+        expect(parseDisabledIds("  id-a \n\nid-b\r\n  id-a  \n\t id-c \n")).toEqual([
+            "id-a",
+            "id-b",
+            "id-c",
+        ]);
     });
 });
 
