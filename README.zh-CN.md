@@ -39,8 +39,8 @@
 ```bash
 git clone https://github.com/wmy2981/ai-title-siyuan.git
 cd ai-title-siyuan
-npm ci
-npm run build
+pnpm install --frozen-lockfile
+pnpm run build
 ```
 
 产物 `package.zip` 会出现在仓库根目录。
@@ -150,12 +150,12 @@ npm run build
 ## 开发
 
 ```bash
-npm run dev        # 改动时重新构建
-npm run build      # 生产构建 + package.zip
-npm run test       # 单元测试（vitest）
-npm run typecheck  # tsc --noEmit
-npm run icon       # 重新生成 assets/icon.png 和 assets/preview.png
-npm run preview    # 按 assets/preview.html 重拍 assets/preview.png
+pnpm run dev        # 改动时重新构建
+pnpm run build      # 生产构建 + package.zip
+pnpm test           # 单元测试（vitest）
+pnpm run typecheck  # tsc --noEmit
+pnpm run icon       # 重新生成 assets/icon.png 和 assets/preview.png
+pnpm run preview    # 按 assets/preview.html 重拍 assets/preview.png
 ```
 
 ## 许可

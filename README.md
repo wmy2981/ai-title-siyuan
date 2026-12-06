@@ -39,8 +39,8 @@ To build it yourself:
 ```bash
 git clone https://github.com/wmy2981/ai-title-siyuan.git
 cd ai-title-siyuan
-npm ci
-npm run build
+pnpm install --frozen-lockfile
+pnpm run build
 ```
 
 That writes `package.zip` in the repository root.
@@ -150,12 +150,12 @@ Enable **Debug mode** in the settings and open the console: it shows the full re
 ## Development
 
 ```bash
-npm run dev        # rebuild on change
-npm run build      # production build + package.zip
-npm run test       # unit tests (vitest)
-npm run typecheck  # tsc --noEmit
-npm run icon       # regenerate assets/icon.png and assets/preview.png
-npm run preview    # re-shoot assets/preview.png from assets/preview.html
+pnpm run dev        # rebuild on change
+pnpm run build      # production build + package.zip
+pnpm test           # unit tests (vitest)
+pnpm run typecheck  # tsc --noEmit
+pnpm run icon       # regenerate assets/icon.png and assets/preview.png
+pnpm run preview    # re-shoot assets/preview.png from assets/preview.html
 ```
 
 ## License
