@@ -61,7 +61,7 @@ import {
     type TruncateMode,
 } from "../core/config";
 import {setDebug} from "../core/debug";
-import {preheatPanel, skipFocusRestore} from "./dialog";
+import {isBottomSheet, openDialog, preheatPanel, skipFocusRestore} from "./dialog";
 import type {T} from "../core/i18n";
 import {canEncrypt} from "../core/secret";
 
@@ -1513,7 +1513,7 @@ function openImportDialog(t: T, settings: PluginSettings, onImported: () => void
         }
     }
 
-    const dialog = new Dialog({
+    const dialog = openDialog({
         title: t("importDialogTitle"),
         width: "640px",
         content: '<div class="b3-dialog__content"><div class="ai-title__importing"></div></div>',
@@ -1526,6 +1526,8 @@ function openImportDialog(t: T, settings: PluginSettings, onImported: () => void
     if (!body) {
         return;
     }
+    // 抽屉里的按钮按触控尺寸给；这些按钮在正文里，宿主只会调整按钮栏，不会碰到它们
+    const sheet = isBottomSheet(dialog);
 
     for (const provider of providers) {
         const protocol = providerProtocol(provider);
@@ -1547,7 +1549,7 @@ function openImportDialog(t: T, settings: PluginSettings, onImported: () => void
         meta.textContent = `${provider.baseURL} · ${activeModelName(provider) || "-"} · ${protocolName(protocol, t)}`;
 
         const choose = document.createElement("button");
-        choose.className = "b3-button b3-button--outline";
+        choose.className = sheet ? "b3-button b3-button--outline b3-button--touch" : "b3-button b3-button--outline";
         // 与打开本对话框的那个按钮区分开：这里点下去是把这一条配置导进来
         choose.textContent = target ? t("importApply") : t("importUnsupported");
         choose.disabled = target === undefined;

@@ -39,8 +39,8 @@
 ```bash
 git clone https://github.com/wmy2981/ai-title-siyuan.git
 cd ai-title-siyuan
-npm ci
-npm run build
+pnpm install --frozen-lockfile
+pnpm run build
 ```
 
 产物 `package.zip` 会出现在仓库根目录。
@@ -94,6 +94,8 @@ npm run build
 | **总是**         | 直接写回   | 直接写回   |
 
 批量改名是破坏性操作，而思源的重命名没有撤销栈。**批次请求失败时仍会先弹确认窗口**——那种情况下有一部分笔记没拿到标题，值得先看一眼再决定要不要应用其余的。
+
+手机上，确认窗口与导入供应商配置的窗口以底部抽屉打开，与思源自己的弹窗一致。确认窗口只能用按钮关闭：下拉、点抽屉外、按返回键和 Esc 都不会关掉它，避免误操作；「全选」「全不选」位于列表上方，「取消」「应用」在底部。这需要思源 3.9.0 或更高版本；更早的版本里两者仍是普通弹窗。
 
 标题可以使用行内 Markdown。思源 3.8.10 起，带行内 Markdown 的标题会按标题源写入，粗体、斜体、删除线、高亮、上标、下标、代码、下划线、键盘样式和链接按样式显示；原本是普通标题的文档会在这种情况下升级成富文本格式（旧版客户端可能读不了这篇文档），标题不含 Markdown 时仍按普通重命名、格式不变。下划线与键盘样式没有 Markdown 语法，只放行 `<u>` 和 `<kbd>` 两个原始标签，其余标签按字面文字处理。旧版思源存不了富文本标题，写回前先去掉标记。生成的标题与当前标题文字相同时保持原样，否则整体替换。
 
@@ -150,12 +152,12 @@ npm run build
 ## 开发
 
 ```bash
-npm run dev        # 改动时重新构建
-npm run build      # 生产构建 + package.zip
-npm run test       # 单元测试（vitest）
-npm run typecheck  # tsc --noEmit
-npm run icon       # 重新生成 assets/icon.png 和 assets/preview.png
-npm run preview    # 按 assets/preview.html 重拍 assets/preview.png
+pnpm run dev        # 改动时重新构建
+pnpm run build      # 生产构建 + package.zip
+pnpm test           # 单元测试（vitest）
+pnpm run typecheck  # tsc --noEmit
+pnpm run icon       # 重新生成 assets/icon.png 和 assets/preview.png
+pnpm run preview    # 按 assets/preview.html 重拍 assets/preview.png
 ```
 
 ## 许可

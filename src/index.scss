@@ -95,6 +95,18 @@
         flex: 1;
     }
 
+    // 底部抽屉里全选、全不选改放在列表上方。抽屉的高度只有半屏，这里保持文字按钮的原样，
+    // 只把点击区域加高一些
+    &__bulk {
+        display: flex;
+        justify-content: flex-end;
+        gap: 4px;
+
+        .b3-button {
+            min-height: 32px;
+        }
+    }
+
     &__importing {
         display: flex;
         flex-direction: column;
@@ -131,6 +143,27 @@
         opacity: 0.7;
         font-size: 12px;
         word-break: break-all;
+    }
+}
+
+// 思源 3.9.0 起，移动端上这两个窗口由宿主渲染成底部抽屉（mobile-bottom-sheet-dialog 是宿主的类名）。
+// 抽屉的高度是固定的半屏，能留给列表的每一寸都来自收掉多余留白：
+// - 高度归抽屉统一分配，正文随抽屉滚动：确认窗口不再自己限高。
+// - 宿主的正文区已有 16px 内边距，不再叠一层。
+// - 提示与全选一行收紧上下留白。
+.mobile-bottom-sheet-dialog {
+    .ai-title__dialog {
+        max-height: none;
+        padding: 0;
+        gap: 6px;
+    }
+
+    .ai-title__hint {
+        padding: 2px 0;
+    }
+
+    .ai-title__importing {
+        min-width: 0;
     }
 }
 

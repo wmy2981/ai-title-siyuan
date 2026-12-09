@@ -4,7 +4,8 @@
  * 每条都可单独勾选与编辑，并支持单条重新生成；
  * 窗口里明写「无法撤销」，因为思源的文档重命名没有撤销栈。
  */
-import {Dialog, showMessage} from "siyuan";
+import * as siyuan from "siyuan";
+import {Dialog, getFrontend, showMessage} from "siyuan";
 import {applyTitles} from "../doc/apply";
 import type {PluginSettings} from "../core/config";
 import {debug} from "../core/debug";
@@ -116,6 +117,28 @@ function reportApplyFailures(
     }
 }
 
+/** 宿主的底部抽屉接口。旧版宿主没有导出它，类型包里也还没有声明，所以只在这里做窄声明。 */
+type SheetHost = typeof import("siyuan") & {
+    openMobileSheetDialog?: (options: ConstructorParameters<typeof Dialog>[0]) => Dialog;
+};
+
+/**
+ * 打开本插件的对话框。
+ *
+ * 思源 3.9.0 起，宿主向插件开放了移动端底部抽屉（siyuan-note/siyuan#21987）：与思源自己的弹窗
+ * 同一套抓手、高度上限、软键盘与安全区适配。更早的宿主没有导出这个接口，此时退回普通
+ * `Dialog`，与从前完全一致。桌面端两种写法打开的都是居中对话框，由宿主自行判断。
+ */
+export function openDialog(options: ConstructorParameters<typeof Dialog>[0]): Dialog {
+    const openSheet = (siyuan as SheetHost).openMobileSheetDialog;
+    return typeof openSheet === "function" ? openSheet(options) : new Dialog(options);
+}
+
+/** 宿主是否把这个对话框渲染成了底部抽屉。该类名由宿主在构造时挂上，桌面端与旧版宿主上不会有。 */
+export function isBottomSheet(dialog: Dialog): boolean {
+    return dialog.element.classList.contains("mobile-bottom-sheet-dialog");
+}
+
 /**
  * 给对话框外壳挂上私有类名，样式里据此常驻 `will-change: transform`（见 index.scss）。
  *
@@ -126,11 +149,16 @@ function reportApplyFailures(
  *
  * 只加图层提示，不覆盖宿主的 `transition`，也不改 `b3-dialog--open` 的切换时序。
  *
+ * 底部抽屉不预热：它的位移过渡由宿主自己调度，正文的高度也随抽屉伸缩，预热只会多占图层。
+ *
  * 宿主 `Dialog` 本身有 `containerClassName` 选项，但 `siyuan` 包里还没有这个字段的类型声明
  * （见 minAppVersion 对应的 app/src/dialog/index.ts），所以按构造完立即补类的写法处理，
  * 不给全项目扩散类型断言。
  */
 export function preheatPanel(dialog: Dialog): void {
+    if (isBottomSheet(dialog)) {
+        return;
+    }
     dialog.element.querySelector<HTMLElement>(".b3-dialog__container")?.classList.add("ai-title__panel");
 }
 
@@ -153,9 +181,17 @@ export function openGenerateDialog(options: GenerateDialogOptions): void {
     const {t, batchErrors, getSettings} = options;
     const notes = options.notes;
 
-    const dialog = new Dialog({
+    // 移动端挡掉误触关闭：抽屉的下拉、点遮罩、系统返回键和 Esc 都交给宿主的 disableClose 拦截
+    // （被拦下的下拉会弹回原位），只留「取消」和「应用」两条明确关闭的路径。
+    // 旧版宿主的普通弹窗同样认这个选项，点遮罩也一并挡住。
+    // 桌面端不设：鼠标点遮罩是明确操作，保持原样。
+    const frontend = getFrontend();
+    const mobile = frontend === "mobile" || frontend === "browser-mobile";
+
+    const dialog = openDialog({
         title: t("dialogTitle"),
         width: "720px",
+        disableClose: mobile,
         // 不固定高度：条目少时窗口就小，多时由 .ai-title__dialog 的 max-height 兜住。
         // 页脚必须挂在 .b3-dialog__body 下：挂进 .b3-dialog__content 会跟着内容滚，
         // 结果就是条目少时按钮浮在半空、下面留一大片空白。
@@ -179,6 +215,13 @@ export function openGenerateDialog(options: GenerateDialogOptions): void {
             "ai-title__hint",
             `${t("summaryBatchFailed", {count: batchErrors.length})} — ${batchErrors.join("；")}`,
         ));
+    }
+
+    // 抽屉的按钮栏会被宿主排成触控按钮，四个叠起来比正文还高。
+    // 全选、全不选改放到列表上方，按钮栏只留取消与应用。
+    const bulk = isBottomSheet(dialog) ? div("ai-title__bulk") : undefined;
+    if (bulk) {
+        body.append(bulk);
     }
 
     const rows: Row[] = [];
@@ -324,7 +367,12 @@ export function openGenerateDialog(options: GenerateDialogOptions): void {
         reportApplied(t, outcome.applied.length);
     });
 
-    action.append(selectAll, selectNone, spacer, cancel, apply);
+    if (bulk) {
+        bulk.append(selectAll, selectNone);
+        action.append(cancel, apply);
+    } else {
+        action.append(selectAll, selectNone, spacer, cancel, apply);
+    }
     updateCounter();
 }
 

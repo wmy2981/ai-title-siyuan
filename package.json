@@ -1,6 +1,6 @@
 {
   "name": "ai-title-siyuan",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Generate note titles with the Chat Completions, Responses, Anthropic Messages or Gemini Interactions API",
   "type": "module",
   "private": true,
@@ -20,6 +20,9 @@
     "openai"
   ],
   "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "archiver": "^8.0.0",

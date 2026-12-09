@@ -18,3 +18,19 @@ export function setFetchSyncPost(next: FetchSyncPost): void {
 export function fetchSyncPost(url: string, data?: unknown): Promise<unknown> {
     return handler(url, data);
 }
+
+/** 假对话框：只留下构造参数，没有任何 DOM。 */
+export class Dialog {
+    constructor(public readonly options: unknown) {}
+}
+
+/**
+ * 宿主的底部抽屉接口（思源 3.9.0 起导出）。默认是 undefined，对应没有导出它的旧版宿主。
+ * 它是可变的绑定：插件按命名空间取值，测试要能模拟新旧两种宿主。
+ */
+export let openMobileSheetDialog: ((options: unknown) => Dialog) | undefined;
+
+/** 模拟支持底部抽屉的新宿主；传 undefined 回到旧宿主。 */
+export function setMobileSheetDialog(opener: ((options: unknown) => Dialog) | undefined): void {
+    openMobileSheetDialog = opener;
+}
