@@ -95,6 +95,8 @@ Some providers insist on headers of their own. opencode, for one, wants a stable
 
 Bulk-renaming documents is destructive and SiYuan's rename has no undo stack. **A failed batch still opens the dialog first**: some notes came back without a title, and that is worth seeing before applying the rest.
 
+On a phone, the review dialog and the provider import dialog open as a bottom sheet, the same way SiYuan's own dialogs do. The review dialog can only be closed with its buttons: dragging it down, tapping outside, the back key and Escape all leave it open, so that nothing is dismissed by accident. In it **Select all** and **Select none** sit above the list, with **Cancel** and **Apply** at the bottom. This needs SiYuan 3.9.0 or later; on older versions both open as regular dialogs.
+
 Titles may contain inline Markdown. On SiYuan 3.8.10 and later a title with inline Markdown is written as a rich-text title source, so bold, italic, strikethrough, highlight, superscript, subscript, code, underline, keyboard and links render as such; a plain-title document is upgraded to the rich format when that happens (older SiYuan clients may not read that document), and stays plain — a plain rename — when the title has no Markdown. Underline and keyboard have no Markdown syntax, so `<u>` and `<kbd>` are the only raw HTML tags passed through; every other tag stays literal text. Older SiYuan versions cannot store rich titles, so the markers are stripped before renaming there. When the generated text matches the current title text the title is left untouched; otherwise the whole title is replaced with the generated one.
 
 ### Notes you paste into

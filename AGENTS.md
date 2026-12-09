@@ -11,7 +11,7 @@ This file provides guidance to coding agents when working with code in this repo
 - `pnpm run icon` — re-renders `assets/icon.png`, then re-shoots and quantizes `assets/preview.png`.
 - `pnpm run preview` — re-shoots `assets/preview.png` from `assets/preview.html` alone.
 
-There is no linter. The tests cover what can run outside SiYuan: protocol request bodies and response parsing (`src/api/`), body truncation, prompt rendering, settings merging and the i18n tables. Everything that needs the kernel — exporting a note, renaming a document, the settings panel — is still verified by loading the plugin in SiYuan.
+There is no linter. The tests cover what can run outside SiYuan: protocol request bodies and response parsing (`src/api/`), body truncation, prompt rendering, settings merging, the i18n tables, and the dialog fallback (bottom sheet on a host that exports `openMobileSheetDialog`, plain `Dialog` otherwise). Everything that needs the kernel — exporting a note, renaming a document, the settings panel — is still verified by loading the plugin in SiYuan.
 
 `vitest.config.ts` aliases `siyuan` to `tests/stubs/siyuan.ts`: the SDK ships types only, and the runtime symbols are injected by the host. The stub's `setFetchSyncPost` lets a test drive `chat()` end to end, including retries and the `max_tokens` fallback.
 
