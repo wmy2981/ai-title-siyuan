@@ -34,12 +34,13 @@
         gap: 8px;
         max-height: 60vh;
         overflow-y: auto;
-        padding: 8px 4px;
+        // 宿主 .b3-dialog__content 自带内边距，这里不再叠加，避免顶部留白过大
+        padding: 0;
     }
 
     &__hint {
         // 无底色：与下方各行的左内边距对齐即可，靠灰色文字与正文区分
-        padding: 8px 12px;
+        padding: 0 12px;
         color: var(--b3-theme-on-surface);
         font-size: 12px;
         line-height: 1.6;
